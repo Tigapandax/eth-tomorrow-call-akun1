@@ -24,7 +24,7 @@ import { join } from "node:path";
 
 const ENTRY =
   "Call: ETH $1,270 tomorrow (range $1,255–$1,285), down from $1,336. " +
-  "Thesis: ETH is bleeding against BTC (-5.5% vs -4.1% today) on thin weekend books, so the bid under $1,300 is mostly stops, not buyers — one push through $1,300 liquidates late longs into a vacuum, and Monday spot flow follows BTC's lead instead of rescuing ETH. " +
+  "Thesis: ETH is bleeding against BTC (-5.5% vs -4.1% today) while SOL holds flat, so this is ETH-specific selling on thin weekend books, and the bid under $1,300 is mostly stops, not buyers — one push through $1,300 liquidates late longs into a vacuum, and Monday spot flow follows BTC's lead instead of rescuing ETH. " +
   "Invalidation: a 4h close back above $1,390 with ETH/BTC reclaiming today's breakdown — that proves buyers, not stops, own the shelf.";
 
 function priceAfter(text: string, label: string): number {
@@ -64,6 +64,15 @@ function validate(text: string): void {
       `bearish call needs target < spot < invalidation, got ${target} / ${spot} / ${invalidation}`,
     );
   }
+  // The quoted range must bracket the point target, so the call reads
+  // as one level with a tolerance band, not two different calls.
+  const range = text.match(/range \$([0-9,]+)–\$([0-9,]+)/);
+  if (!range) throw new Error("call must quote a range around the target");
+  const low = Number(range[1].replace(/,/g, ""));
+  const high = Number(range[2].replace(/,/g, ""));
+  if (!(low < target && target < high)) {
+    throw new Error(`range ${low}-${high} must bracket target ${target}`);
+  }
 }
 
 function selfTest(): void {
@@ -73,6 +82,7 @@ function selfTest(): void {
     "Call: ETH $1,270 tomorrow. Thesis: stops under $1,300 on thin weekend books liquidate longs.",
     "Call: ETH $1,270 tomorrow. Thesis: stops under $1,300 on thin weekend books liquidate longs. Invalidation: $1,200.",
     "Call: ETH $1,270 tomorrow. Thesis: stops under $1,300 on thin weekend books liquidate longs, though it could go up or down. Invalidation: $1,390.",
+    "Call: ETH $1,270 tomorrow (range $1,300–$1,320). Thesis: stops under $1,300 on thin weekend books liquidate longs. Invalidation: $1,390.",
     `Call: ETH $1,270 tomorrow. Thesis: ${"stops ".repeat(120)} Invalidation: $1,390.`,
   ];
   for (const bad of invalid) {
